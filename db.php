@@ -184,4 +184,28 @@ if ($rrow["c"] == 0) {
     }
   }
 }
+
+// Daily jobs - the shop does these BY ITSELF, once a day, the first time any
+// page opens on a new day. No button, no work for anyone:
+// 1. yesterday's sales summary (how many orders, how much money) is made
+// 2. the low-stock list (stock 1 to 5) is added to that summary
+// The summary is saved in settings ('daily_report') and the admin panel shows
+// it at the top. 'last_daily_run' remembers the day it last ran, so it can
+// never run twice in one day.
+$today = date("Y-m-d");
+$lr = mysqli_query($conn, "SELECT v FROM settings WHERE k = 'last_daily_run'");
+$lrow = mysqli_fetch_assoc($lr);
+if (!$lrow || $lrow["v"] != $today) {
+  $ys = mysqli_query($conn, "SELECT COUNT(*) AS c, COALESCE(SUM(total),0) AS s FROM orders WHERE DATE(created_at) = CURDATE() - INTERVAL 1 DAY AND status != 'Cancelled'");
+  $y = mysqli_fetch_assoc($ys);
+  $ls = mysqli_query($conn, "SELECT name, stock FROM products WHERE stock BETWEEN 1 AND 5 ORDER BY stock ASC");
+  $low = array();
+  while ($l = mysqli_fetch_assoc($ls)) { $low[] = $l["name"] . " (only " . $l["stock"] . " left)"; }
+  $report = "Yesterday: " . $y["c"] . " orders, Rs " . number_format($y["s"]) . " sales.";
+  $report .= $low ? " Low stock: " . implode(", ", $low) . "." : " No low-stock products.";
+  $stmtD = mysqli_prepare($conn, "INSERT INTO settings (k, v) VALUES ('daily_report', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)");
+  mysqli_stmt_bind_param($stmtD, "s", $report);
+  mysqli_stmt_execute($stmtD);
+  mysqli_query($conn, "INSERT INTO settings (k, v) VALUES ('last_daily_run', '" . $today . "') ON DUPLICATE KEY UPDATE v = '" . $today . "'");
+}
 ?>
