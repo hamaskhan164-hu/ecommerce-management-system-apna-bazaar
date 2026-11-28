@@ -12,7 +12,7 @@
     <div>
       <h4>Contact</h4>
       <p>Email: hamaskhan164@gmail.com<br>
-      Phone / WhatsApp: 0300-1234567<br>
+      Phone / WhatsApp: 0346-2656588<br>
       Timing: 9 AM to 9 PM, Monday to Saturday</p>
     </div>
     <div>
