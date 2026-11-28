@@ -132,6 +132,13 @@ while ($c = mysqli_fetch_assoc($allCats)) { $catList[] = $c; }
     <?php } ?>
   </table>
 
+  <?php
+  $dr = mysqli_query($conn, "SELECT v FROM settings WHERE k = 'daily_report'");
+  $drow = mysqli_fetch_assoc($dr);
+  if ($drow && $drow["v"] != "") { ?>
+  <div class="ok-box">📊 <b>Daily report (automatic):</b> <?php echo htmlspecialchars($drow["v"]); ?></div>
+  <?php } ?>
+
   <h2><?php echo $edit ? "Edit Product" : "Add Product"; ?></h2>
   <form method="post" class="form-grid">
     <input type="hidden" name="pid" value="<?php echo $edit ? $edit["id"] : ""; ?>">
