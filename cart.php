@@ -54,7 +54,19 @@ if (isset($_POST["order"])) {
       if ($can > 0) { $items[] = array($p, $can); $total += $p["price"] * $can; }
     }
   }
-  if ($items) {
+  // Delivery details validation - checked on the SERVER, never trusted from
+  // the browser (boss's rule): the NAME takes only letters, the PHONE takes
+  // only digits, the address must be a full address. A wrong detail means
+  // NO order is placed and the cart stays exactly as it is.
+  $cname = trim($_POST["cname"]); $phone = trim($_POST["phone"]); $addr = trim($_POST["address"]);
+  $phoneDigits = str_replace(array(" ", "-"), "", $phone);
+  $verr = "";
+  if (!preg_match("/^[A-Za-z ]+$/", $cname)) { $verr = "Please write a correct name - only letters."; }
+  elseif (!preg_match("/^[0-9]{10,13}$/", $phoneDigits)) { $verr = "Please write a correct phone number - only digits."; }
+  elseif (strlen($addr) < 10) { $verr = "Please write your full delivery address."; }
+  if ($verr != "") {
+    $msg = $verr;
+  } elseif ($items) {
     $cid = isset($_SESSION["customer_id"]) ? (int)$_SESSION["customer_id"] : 0;
     $pay = isset($_POST["payment"]) ? $_POST["payment"] : "Cash on Delivery";
     // Bank types: for Bank Transfer the customer also picks his bank (HBL, UBL
@@ -68,7 +80,7 @@ if (isset($_POST["order"])) {
       if (in_array($bank, $banks)) { $pay = "Bank Transfer (" . $bank . ")"; }
     }
     $stmt = mysqli_prepare($conn, "INSERT INTO orders (customer_id, customer_name, phone, address, total, payment, status) VALUES (?, ?, ?, ?, ?, ?, 'Pending')");
-    mysqli_stmt_bind_param($stmt, "isssds", $cid, $_POST["cname"], $_POST["phone"], $_POST["address"], $total, $pay);
+    mysqli_stmt_bind_param($stmt, "isssds", $cid, $cname, $phoneDigits, $addr, $total, $pay);
     mysqli_stmt_execute($stmt);
     $oid = mysqli_insert_id($conn);
     $stmt2 = mysqli_prepare($conn, "INSERT INTO order_items (order_id, product_id, qty, price) VALUES (?, ?, ?, ?)");
@@ -137,9 +149,9 @@ foreach ($_SESSION["cart"] as $id => $qty) {
     <h2>Grand Total: Rs <?php echo number_format($grand); ?></h2>
     <form method="post" class="order-form">
       <h3>Delivery Details</h3>
-      <input type="text" name="cname" placeholder="Your name" value="<?php echo htmlspecialchars(isset($_SESSION["customer_name"]) ? $_SESSION["customer_name"] : ""); ?>" required>
-      <input type="text" name="phone" placeholder="Phone number" required>
-      <input type="text" name="address" placeholder="Delivery address" required>
+      <input type="text" name="cname" placeholder="Your name" value="<?php echo htmlspecialchars(isset($_SESSION["customer_name"]) ? $_SESSION["customer_name"] : ""); ?>" required pattern="[A-Za-z ]+" title="Only letters" oninput="this.value = this.value.replace(/[^A-Za-z ]/g, '')">
+      <input type="text" name="phone" placeholder="Phone number" required inputmode="numeric" title="Only digits" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+      <input type="text" name="address" placeholder="Delivery address" required minlength="10" title="Please write your full address">
       <h3>Payment Method</h3>
       <label class="pay-row"><input type="radio" name="payment" value="Cash on Delivery" checked onchange="payChanged()"> Cash on Delivery — pay when the order arrives</label>
       <label class="pay-row"><input type="radio" name="payment" value="JazzCash" onchange="payChanged()"> JazzCash</label>
