@@ -42,7 +42,13 @@ if (isset($_GET["remove"])) { unset($_SESSION["cart"][(int)$_GET["remove"]]); he
 
 $msg = "";
 // Place order: save the order + its items, take the stock down, clear the cart.
-if (isset($_POST["order"])) {
+// Rule (boss): a guest can SEE the shop and read reviews freely, but to place
+// an order, register + login is necessary. This check is on the server, so a
+// guest order can never be saved.
+if (isset($_POST["order"]) && !isset($_SESSION["customer_id"])) {
+  $msg = "Please login first - to place an order, register and login is necessary.";
+}
+if (isset($_POST["order"]) && isset($_SESSION["customer_id"])) {
   $total = 0; $items = array();
   foreach ($_SESSION["cart"] as $id => $qty) {
     $r = mysqli_query($conn, "SELECT * FROM products WHERE id = " . (int)$id);
@@ -147,6 +153,10 @@ foreach ($_SESSION["cart"] as $id => $qty) {
       <?php } ?>
     </table>
     <h2>Grand Total: Rs <?php echo number_format($grand); ?></h2>
+    <?php if (!isset($_SESSION["customer_id"])) { ?>
+      <div class="ok-box">To place an order, register and login is necessary.</div>
+      <p><a class="btn" href="login.php">Login</a> <a class="btn" href="register.php">Register</a></p>
+    <?php } else { ?>
     <form method="post" class="order-form">
       <h3>Delivery Details</h3>
       <input type="text" name="cname" placeholder="Your name" value="<?php echo htmlspecialchars(isset($_SESSION["customer_name"]) ? $_SESSION["customer_name"] : ""); ?>" required pattern="[A-Za-z ]+" title="Only letters" oninput="this.value = this.value.replace(/[^A-Za-z ]/g, '')">
@@ -183,6 +193,7 @@ foreach ($_SESSION["cart"] as $id => $qty) {
       </script>
       <button class="btn" name="order">Place Order</button>
     </form>
+    <?php } ?>
   <?php } ?>
 </main>
 <?php include "footer.php"; ?>
